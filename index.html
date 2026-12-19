@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<!--
+=====================================================================
+ GUIDE RAPIDE POUR DÉBUTANT
+=====================================================================
+ Ce site fonctionne comme un diaporama : UNE « page » est visible à la fois
+ (menu du haut, flèches ‹ › et points du bas, touches ← →, glissement du doigt).
+
+ Le fichier a 3 parties :
+   1) <style>  : l'apparence (couleurs, tailles, animations)
+   2) <body>   : le CONTENU (une <section class="page"> = une page)
+   3) <script> : les petits programmes (changement de page, carte, langue)
+
+ Ce qui est entre  <!-  -  et  -  ->  est un COMMENTAIRE (invisible).
+
+ TEXTES : changez-les directement dans le <body>.
+ TRADUCTION : chaque texte traduisible porte un attribut  data-en="..."
+   qui contient sa version ANGLAISE. Le texte français est le contenu de la
+   balise. Pour modifier un texte, changez donc les DEUX : le français entre
+   les balises, l'anglais dans data-en.
+ IMAGES : repérez « 📷 » ; le dossier « images » doit rester à côté de ce fichier.
+ CARTE : les lieux sont des listes dans la partie <script> (cherchez « LIEUX »).
+ Les polices et la bibliothèque de carte (Leaflet) ont besoin d'internet ; le fond de carte est votre image locale.
+=====================================================================
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baptiste Lepillier – Marin & Géologue</title>
+<meta name="description" content="Baptiste Lepillier, marin (capitaine 200, moniteur de voile) et géologue (géothermie profonde, conférences-spectacles, vulgarisation).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<!-- Leaflet : bibliothèque gratuite qui affiche la carte du monde (page « Carte ») -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+<style>
+/* =================== 1. COULEURS ET POLICES =================== */
+:root{
+  --mer:#0e2a47;      /* bleu marine */
+  --ciel:#7fc4f2;     /* bleu clair (accents Marin) */
+  --ocre:#b5561f;     /* ocre (boutons, accents Géologue) */
+  --sable:#f3e3cf;    /* beige */
+  --f:'Fraunces',Georgia,serif;
+  --s:'Public Sans',system-ui,sans-serif;
+  --haut:60px;        /* hauteur du menu */
+  --bas:64px;         /* hauteur de la barre du bas */
+}
+
+/* =================== 2. RÉGLAGES GÉNÉRAUX =================== */
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:17px/1.65 var(--s);color:#fff;background:#0b1620;overflow:hidden}
+img{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3{font-family:var(--f);line-height:1.15;margin:0 0 .5em}
+h1{font-size:clamp(2.4rem,7vw,4.6rem)}
+h2{font-size:clamp(1.8rem,4vw,2.6rem)}
+h3{font-size:1.2rem}
+:focus-visible{outline:3px solid var(--sable);outline-offset:2px}
+
+/* =================== 3. MENU DU HAUT =================== */
+nav{position:fixed;top:0;left:0;right:0;height:var(--haut);z-index:10;display:flex;gap:4px;
+    flex-wrap:wrap;align-items:center;justify-content:center;padding:6px 10px;
+    background:#0b1620b3;backdrop-filter:blur(8px)}
+nav a,nav button{text-decoration:none;padding:6px 14px;border-radius:99px;font:600 .95rem var(--s);
+      color:#fff;background:none;border:0;cursor:pointer;transition:background .25s}
+nav a:hover,nav button:hover{background:#ffffff26}
+nav a.actif{background:var(--sable);color:#2a1608}
+nav button{border:1px solid #ffffff66;margin-left:8px}   /* bouton de langue FR / EN */
+
+/* =================== 4. LES PAGES =================== */
+.page{position:fixed;inset:0;padding:calc(var(--haut) + 20px) 20px calc(var(--bas) + 16px);
+      overflow:auto;background:#0b1620 var(--bg) center/cover no-repeat;
+      opacity:0;visibility:hidden;transform:translateX(5%) scale(1.02);
+      transition:opacity .6s,transform .6s,visibility 0s .6s}
+.page.on{opacity:1;visibility:visible;transform:none;transition:opacity .6s,transform .6s}
+.page.avant{transform:translateX(-5%) scale(1.02)}
+.page::before{content:"";position:fixed;inset:0;background:var(--voile,#0b162099);z-index:-1}
+.panneau{max-width:960px;margin:0 auto;padding:30px 34px;border-radius:14px;
+         background:var(--verre,#0b1620b8);backdrop-filter:blur(10px);border:1px solid #ffffff2e}
+.panneau.large{max-width:1240px}   /* panneau plus large (page Géologue) */
+.mer{--verre:#0e2a47c4;--voile:#0e2a4766;--accent:var(--ciel)}
+.geo{--verre:#4a1d08c4;--voile:#4a1d0866;--accent:var(--sable)}
+.neutre{--verre:#101a24c4;--voile:#00000066;--accent:var(--sable)}
+
+/* =================== 5. ACCUEIL : DEUX VOLETS =================== */
+.page.duo{padding:0;display:flex;overflow:hidden}
+.vol{flex:1;position:relative;display:flex;flex-direction:column;justify-content:flex-end;
+     padding:calc(var(--haut) + 20px) 32px calc(var(--bas) + 36px);text-decoration:none;
+     background:var(--bg) center/cover no-repeat;transition:flex .6s}
+.vol:hover,.vol:focus-visible{flex:1.5}
+.vol::before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--c) 22%,transparent 90%)}
+/* Volet Marin : un aplat bleu presque opaque est posé PAR-DESSUS la photo, qui reste à peine visible.
+   Pour la rendre plus visible : réduisez « ee » à « cc » ou « aa » dans --c du volet (voir le <body>). */
+.vol.teinte{background-image:linear-gradient(var(--c),var(--c)),var(--bg);
+            background-size:cover,var(--taille,cover);      /* --taille : taille de l'image (cover = plein cadre) */
+            background-position:center,var(--pos,center)}    /* --pos : position de l'image */
+.vol>*{position:relative}
+.vol p{max-width:34ch;margin:0 0 .8em}
+.vol b{align-self:flex-start;border-bottom:2px solid #fff}
+
+/* =================== 6. CARTES, DIPLÔMES, PHOTOS =================== */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin:22px 0}
+.c{padding:16px 18px;border-left:4px solid var(--accent);background:#ffffff14}
+.c p{margin:0}
+.badges{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.badges span{border:1px solid var(--accent);padding:6px 14px;border-radius:99px;font-size:.9rem}
+.pics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:22px}
+.pics img{width:100%;height:170px;object-fit:cover;border-radius:8px}
+.leg{font-size:.8rem;opacity:.75;margin:8px 0 0}
+
+/* Page Géologue : 4 blocs compacts sur UNE ligne, chacun avec son illustration en dessous */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:20px 0}
+.grid4 .c{font-size:.84rem;line-height:1.45;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.grid4 h3{font-size:1rem;margin:0}
+.grid4 .zoom{position:relative;display:block;margin-top:auto;height:130px;border-radius:6px;overflow:hidden;cursor:zoom-in}
+.grid4 .zoom img{width:100%;height:100%;object-fit:cover}
+/* Filtre coloré semi-transparent aux couleurs du thème (ocre) ; il s'estompe au survol */
+.zoom::after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,#d96a2b88,#4a1d0899);transition:opacity .3s}
+.zoom:hover::after,.zoom:focus-visible::after{opacity:.15}
+/* Fenêtre d'agrandissement (clic sur une image) */
+#lightbox{position:fixed;inset:0;z-index:50;background:#000d;display:none;flex-direction:column;
+          align-items:center;justify-content:center;gap:10px;padding:20px}
+#lightbox.ouvert{display:flex}
+#lightbox img{max-width:94vw;max-height:84vh;border-radius:8px}
+#lightbox p{margin:0;font-size:.9rem;opacity:.8}
+#lightbox button{position:absolute;top:14px;right:16px;font-size:1.6rem;background:none;border:0;color:#fff;cursor:pointer}
+@media (max-width:1000px){.grid4{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.grid4{grid-template-columns:1fr}}
+
+/* =================== 7. BIOGRAPHIE =================== */
+.bio{display:grid;grid-template-columns:1fr 1fr;gap:34px}
+ul.t{list-style:none;padding:0;margin:0 0 18px}
+ul.t li{padding:8px 0;border-bottom:1px solid #ffffff33}
+
+/* =================== 8. BOUTONS, FORMULAIRE, RÉSEAUX =================== */
+.btn{display:inline-block;background:var(--ocre);color:#fff;padding:12px 24px;border-radius:6px;
+     text-decoration:none;font:600 1rem var(--s);border:0;cursor:pointer;transition:background .25s}
+.btn:hover{background:#d96a2b}
+form{display:grid;gap:12px;max-width:560px}
+label{font-weight:600;display:grid;gap:4px}
+input,select,textarea{font:inherit;padding:10px;border:1px solid #ffffff55;border-radius:6px;
+                      background:#ffffffee;color:#1b1b1b}
+/* Page Contact : le bloc et, à sa droite, la colonne des réseaux sociaux */
+.rang{display:flex;gap:16px;max-width:1100px;margin:0 auto;align-items:flex-start}
+.rang .panneau{flex:1;margin:0}
+.reseaux{display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:14px;
+         background:var(--verre);backdrop-filter:blur(10px);border:1px solid #ffffff2e}
+.reseaux a{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:#ffffff1f;
+           transition:transform .25s,background .25s}
+.reseaux a:hover{background:var(--ocre);transform:scale(1.12)}
+.reseaux svg{width:28px;height:28px}
+@media (max-width:760px){.rang{flex-direction:column}.reseaux{flex-direction:row;align-self:center}}
+
+/* =================== 9. PAGE CARTE =================== */
+.page.carte{padding:calc(var(--haut) + 10px) 12px calc(var(--bas) + 10px);display:flex;
+            flex-direction:column;gap:10px;overflow:hidden}
+.entete{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;
+        padding:10px 16px;border-radius:12px;background:var(--verre);border:1px solid #ffffff2e}
+.entete h2{margin:0;font-size:1.5rem}
+.entete button{font:600 .85rem var(--s);color:#fff;background:#ffffff1a;border:1px solid #ffffff55;
+               border-radius:99px;padding:5px 12px;cursor:pointer}
+.entete button:hover{background:#ffffff33}
+.entete button.off{opacity:.4}                /* légende désactivée */
+.entete .groupe{display:flex;gap:6px;flex-wrap:wrap}
+/* Mer : lavis aquarelle du cyan au bleu marine (couleurs du thème Marin). */
+#map{flex:1;min-height:280px;border-radius:12px;position:relative;
+     background:radial-gradient(ellipse at 18% 18%,#9be4f7cc,transparent 42%),
+                radial-gradient(ellipse at 82% 62%,#1d5a8acc,transparent 50%),
+                radial-gradient(ellipse at 40% 95%,#0e2a47e6,transparent 55%),
+                linear-gradient(160deg,#5ec8ec,#1d5a8a 55%,#0e2a47)}
+/* Grain de papier aquarelle par-dessus */
+#map::after{content:"";position:absolute;inset:0;z-index:450;pointer-events:none;opacity:.2;mix-blend-mode:multiply;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+/* Terres : l'image du monde passe dans le filtre « aquarelle » défini en haut du <body> */
+.fondcarte{filter:url(#aquarelle)}
+/* Les marqueurs de la carte */
+.mk-m{width:16px;height:16px;border-radius:50%;background:var(--ciel);border:3px solid #fff;box-shadow:0 0 0 2px #0e2a47}
+.mk-g{width:14px;height:14px;background:#d96a2b;border:2px solid #fff;transform:rotate(45deg)}
+.mk-a{font-size:28px;line-height:24px;color:#ffd36b;text-shadow:0 0 8px #ffb300,0 0 2px #000;text-align:center}
+.pt{display:inline-block;vertical-align:middle;margin-right:5px}   /* petit symbole dans la légende */
+
+/* =================== 10. BARRE DU BAS =================== */
+.bas{position:fixed;left:0;right:0;bottom:0;height:var(--bas);z-index:10;display:flex;
+     align-items:center;justify-content:center;gap:14px;background:#0b1620b3;backdrop-filter:blur(8px)}
+.bas button{background:none;border:1px solid #ffffff66;color:#fff;width:42px;height:42px;
+            border-radius:50%;font-size:1.3rem;cursor:pointer}
+.bas button:hover{background:#ffffff26}
+.points{display:flex;gap:10px}
+.points button{width:14px;height:14px;padding:0;font-size:0;background:#ffffff40;border:0}
+.points button.actif{background:var(--sable);transform:scale(1.3)}
+
+/* =================== 11. TÉLÉPHONE =================== */
+@media (max-width:760px){
+  .page.duo{flex-direction:column}.vol:hover{flex:1}
+  .bio{grid-template-columns:1fr}.panneau{padding:20px}
+  nav a,nav button{padding:5px 8px;font-size:.8rem}
+}
+@media (prefers-reduced-motion:reduce){.page,.page.on,.vol{transition:none}}
+</style>
+</head>
+
+<body>
+
+<!-- Filtre « aquarelle » (invisible) : colore les terres de la carte en ocre et irrégularise leurs bords
+     comme un lavis. Utilisé par la page Carte (.fondcarte). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="aquarelle" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">
+    <feColorMatrix id="matTerre" in="SourceGraphic" type="matrix" values="0.164 0.323 0.063 0 0.35  0.105 0.205 0.040 0 0.14  0.045 0.088 0.017 0 0.03  -0.5 -1.0 -0.17 0 1.6" result="terre"/>
+    <feComposite in="terre" in2="SourceGraphic" operator="in" result="terre2"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.02 0.03" numOctaves="3" seed="4" result="bruit"/>
+    <feDisplacementMap in="terre2" in2="bruit" scale="14" xChannelSelector="R" yChannelSelector="G" result="bave"/>
+    <feGaussianBlur in="bave" stdDeviation="0.8"/>
+  </filter>
+</defs></svg>
+
+<!-- ============ MENU : data-m relie chaque lien à sa rubrique ============ -->
+<nav aria-label="Navigation principale">
+  <a href="#accueil"    data-m="accueil"    data-en="Home">Accueil</a>
+  <a href="#marin"      data-m="marin"      data-en="Sailor">Marin</a>
+  <a href="#geologue"   data-m="geologue"   data-en="Geologist">Géologue</a>
+  <a href="#biographie" data-m="biographie" data-en="Biography">Biographie</a>
+  <a href="#carte"      data-m="carte"      data-en="Map">Carte</a>
+  <a href="#contact"    data-m="contact"    data-en="Quote &amp; contact">Devis et contact</a>
+  <!-- Bouton de langue : le texte affiché est celui de la langue vers laquelle on bascule -->
+  <button id="langue" type="button" aria-label="Change language / Changer de langue">EN</button>
+</nav>
+
+<!-- ======================================================================
+     PAGE 1 : ACCUEIL
+====================================================================== -->
+<section id="accueil" class="page duo" data-m="accueil" aria-label="Accueil">
+  <!-- 📷 Volet Marin : photo de la Statue de la Liberté, quasi invisible derrière l'aplat bleu.
+       --c = couleur de l'aplat ; les 2 derniers chiffres « ee » = opacité (ff = opaque) -->
+  <a class="vol teinte" href="#marin" style="--bg:url(images/marin_LadyLiberty.png);--c:#0e2a47cc">
+    <h1 data-en="Sailor">Marin</h1>
+    <p data-en="Delivery trips, boat handling, sailing lessons and accessible sailing, from La Rochelle to the Pertuis.">Convoyage, prise en main, cours de voile et voile accessible, de La Rochelle aux Pertuis.</p>
+    <b data-en="Discover the sailor side">Découvrir l’activité marin</b>
+  </a>
+  <!-- 📷 Volet Géologue : logo Bato, même transparence que le volet Marin.
+       --taille = largeur du logo (ici 100 % du volet, au maximum 420 px) ; --pos = position (horizontale verticale) -->
+  <a class="vol teinte" href="#geologue" style="--bg:url(images/geo_marbre_zampa.png);--c:#4a1d08cc;--taille:max-width(100%,420px) auto;--pos:center 38%">
+    <h1 data-en="Geologist">Géologue</h1>
+    <p data-en="Deep geothermal energy, lecture-performances, artistic collaborations and science outreach.">Géothermie profonde, conférences-spectacles, collaborations artistiques et vulgarisation.</p>
+    <b data-en="Discover the geologist side">Découvrir l’activité géologue</b>
+  </a>
+</section>
+
+<!-- ======================================================================
+     PAGE 2 : MARIN
+====================================================================== -->
+<!-- 📷 IMAGE DE FOND -->
+<section id="marin" class="page mer" data-m="marin" style="--bg:url(images/marin-brooklyn-ponton.jpg)" aria-label="Marin">
+  <div class="panneau">
+    <h2 data-en="Sailor">Marin</h2>
+    <p data-en="Captain and sailing instructor, I sail and teach in France and in New York. I link sailing with sharing science and with accessibility for everyone.">Capitaine et moniteur de voile, je navigue et j’enseigne en France et à New York. Je relie la voile au partage des sciences et à l’accessibilité pour tous.</p>
+    <div class="badges">
+      <span data-en="Captain 200 + CMP (France)">Capitaine 200 + CMP (France)</span>
+      <span data-en="Sailing instructor BPJEPS">Moniteur de voile BPJEPS</span>
+      <span data-en="US Coast Guard: Captain OUPV">US Coast Guard : Captain OUPV</span>
+      <span>US Sailing : Basic Keelboat Instructor</span>
+    </div>
+    <div class="pics">
+      <!-- 📷 IMAGE -->
+      <img src="images/marin-catamaran-soleil.jpg" alt="Catamaran sous voiles à contre-jour">
+      <!-- 📷 IMAGE -->
+      <img src="images/marin-equipee-marine.jpg" alt="Équipage à bord du catamaran L’Équipée Marine">
+      <!-- 📷 IMAGE -->
+      <img src="images/marin-manhattan.png" alt="Manhattan vue depuis un voilier au coucher du soleil">
+    </div>
+    <!-- 📷 IMAGE -->
+    <img src="images/marin-regate-ny.jpg" alt="Régate de voiliers dans la baie de New York" style="margin-top:10px;border-radius:8px;width:100%">
+    <p class="leg" data-en="Brooklyn and New York Harbor, 2020-2021.">Brooklyn et la baie de New York, 2020-2021.</p>
+    <p style="margin-top:20px"><a class="btn" href="#prestations" data-en="See the services">Voir les prestations</a></p>
+  </div>
+</section>
+
+<!-- ======================================================================
+     PAGE 3 : MARIN, PRESTATIONS
+====================================================================== -->
+<!-- 📷 IMAGE DE FOND -->
+<section id="prestations" class="page mer" data-m="marin" style="--bg:url(images/marin-lady-liberty.jpg)" aria-label="Prestations marin">
+  <div class="panneau">
+    <h2 data-en="Services">Prestations</h2>
+    <div class="grid">
+      <div class="c"><h3 data-en="Boat delivery">Convoyage</h3><p data-en="Moving your sailboat or catamaran from one port to another, with watchkeeping, navigation and safety on board.">Déplacement de votre voilier ou catamaran d’un port à un autre, avec quart, navigation et sécurité à bord.</p></div>
+      <div class="c"><h3 data-en="Boat handling">Prise en main</h3><p data-en="Learn to handle your boat, its sails, engine and equipment safely.">Apprenez à manœuvrer votre bateau, ses voiles, son moteur et ses équipements dans de bonnes conditions de sécurité.</p></div>
+      <div class="c"><h3 data-en="Sailing lessons">Cours de voile</h3><p data-en="Introduction and improvement, on keelboats or catamarans, for adults and children.">Initiation et perfectionnement, en habitable ou en catamaran, pour adultes et enfants.</p></div>
+      <div class="c"><h3 data-en="Accessible sailing">Voile accessible</h3><p data-en="Adapted outings with the association <b>Bulle d’O Handi Access</b>, which I chair, so that the sea is open to everyone.">Sorties adaptées avec l’association <b>Bulle d’O Handi Access</b>, dont je suis président, pour que la mer soit ouverte à tous.</p></div>
+      <div class="c"><h3 data-en="Sailing &amp; science">Voile et sciences</h3><p data-en="Teaching and environmental awareness: on board, we observe, measure and understand the ocean.">Pédagogie et sensibilisation à l’environnement marin : à bord, on observe, on mesure et on comprend l’océan.</p></div>
+    </div>
+    <p><a class="btn" href="#contact" data-en="Ask for a sailing quote">Demander un devis marin</a></p>
+  </div>
+</section>
+
+<!-- ======================================================================
+     PAGE 4 : GÉOLOGUE (4 blocs sur une ligne, une illustration par bloc)
+====================================================================== -->
+<!-- 📷 IMAGE DE FOND -->
+<section id="geologue" class="page geo" data-m="geologue" style="--bg:url(images/geo-parterre-2026.png)" aria-label="Géologue">
+  <div class="panneau">
+    <h2 data-en="Geologist">Géologue</h2>
+    <p data-en="PhD in geosciences (TU Delft), I work on deep geothermal energy and share geology with the public, including on stage.">Docteur en géosciences (TU Delft), j’interviens sur la géothermie profonde et je partage la géologie avec le public, y compris par la scène.</p>
+    <div class="grid4">
+      <div class="c">
+        <h3 data-en="Deep geothermal consulting">Conseil en géothermie profonde</h3>
+        <p data-en="Geomechanics, geophysics and seismic interpretation of reservoirs. Consultant for Lithium de France (Alsace) since 2024. <a href='https://repository.tudelft.nl/search?search_term=lepillier'>Scientific publications</a>.">Géomécanique, géophysique et interprétation sismique de réservoirs. Consultant pour Lithium de France (Alsace) depuis 2024. <a href="https://repository.tudelft.nl/search?search_term=lepillier">Publications scientifiques</a>.</p>
+        <!-- 📷 IMAGE -->
+        <a class="zoom" href="images/geo_velocity_Vmodel.png" data-legende="Modèle de vitesses sismiques du sous-sol"><img src="images/geo_velocity_Vmodel.png" alt="Modèle de vitesses sismiques du sous-sol"></a>
+      </div>
+      <div class="c">
+        <h3 data-en="Lecture-performances">Conférences-spectacles</h3>
+        <p data-en="Geology told and danced, presented at the Parterre festival 2026 in the Aude region.">Une géologie racontée et mise en corps, présentée au festival Parterre 2026, dans l’Aude.</p>
+        <!-- 📷 IMAGE -->
+        <a class="zoom" href="images/geo-parterre-2026.png" data-legende="Conférence-spectacle au festival Parterre 2026"><img src="images/geo-parterre-2026.png" alt="Conférence-spectacle au festival Parterre 2026"></a>
+      </div>
+      <div class="c">
+        <h3 data-en="Artistic collaboration">Collaboration artistique</h3>
+        <p data-en="With choreographers of Compagnie La Zampa: <a href='https://www.lazampa.net/d-une-montagne-a-l-autre'>DUMA</a> and <a href='https://www.lazampa.net/ceinture-de-feu'>Ring of Fire</a>.">Avec les chorégraphes de la Compagnie La Zampa : <a href="https://www.lazampa.net/d-une-montagne-a-l-autre">DUMA</a> et <a href="https://www.lazampa.net/ceinture-de-feu">Ceinture de feu</a>.</p>
+        <!-- 📷 IMAGE -->
+        <a class="zoom" href="images/geo_marbre_zampa.png" data-legende="Marbre, projet avec la Compagnie La Zampa"><img src="images/geo_marbre_zampa.png" alt="Marbre, projet avec la Compagnie La Zampa"></a>
+      </div>
+      <div class="c">
+        <h3 data-en="Outreach &amp; teaching">Vulgarisation et pédagogie</h3>
+        <p data-en="For the Festival International des Arts de Bordeaux (FAB), with Jeanne Portejoie (<a href='https://www.instagram.com/p/Dd_VEQGCMXa/' target='_blank' rel='noopener'>see on Instagram</a>): a “Bordeaux-sur-Mer” trail to find fossils in the city’s stone (26 Sept – 10 Oct 2026).">Pour le Festival International des Arts de Bordeaux (FAB), avec Jeanne Portejoie (<a href="https://www.instagram.com/p/Dd_VEQGCMXa/" target="_blank" rel="noopener">voir sur Instagram</a>) : un jeu de piste « Bordeaux-sur-Mer » à la recherche des fossiles dans la pierre de la ville (26 sept. au 10 oct. 2026).</p>
+        <!-- 📷 IMAGE -->
+        <a class="zoom" href="images/geo-vulgarisation-fab.png" data-legende="Jeu de piste Bordeaux-sur-Mer, fossiles dans la pierre"><img src="images/geo-vulgarisation-fab.png" alt="Jeu de piste Bordeaux-sur-Mer, fossiles dans la pierre"></a>
+      </div>
+    </div>
+    <p><a class="btn" href="#contact" data-en="Discuss a geology project">Parler d’un projet géologie</a></p>
+    <p class="leg" data-en="Background image: © Stéphane Le Gall-Villikes, Festival Parterre 2026.">Image de fond : © Stéphane Le Gall-Villikes, Festival Parterre 2026.</p>
+  </div>
+</section>
+
+<!-- ======================================================================
+     PAGE 5 : BIOGRAPHIE (version fun)
+====================================================================== -->
+<!-- 📷 IMAGE DE FOND -->
+<section id="biographie" class="page neutre" data-m="biographie" style="--bg:url(images/marin-catamaran-soleil.jpg)" aria-label="Biographie">
+  <div class="panneau">
+    <h2 data-en="Biography">Biographie</h2>
+    <div class="bio">
+      <div>
+        <p data-en="Baptiste Lepillier has spent about fifteen years staring at rocks: under the sea (IFREMER, SHOM), under the oil (Total, GDF SUEZ) and under the Earth’s crust (a PhD on geothermal energy in Delft). Result: he can tell how old a stone is, but still not where he left his keys.">Baptiste Lepillier a passé une bonne quinzaine d’années à regarder des cailloux de très près : sous la mer (IFREMER, SHOM), sous le pétrole (Total, GDF SUEZ) et sous la croûte terrestre (une thèse sur la géothermie à Delft). Résultat : il sait dire quel âge a une pierre, mais toujours pas où il a posé ses clés.</p>
+        <p data-en="His passport looks like a stamp collection: France, La Réunion, Italy, Germany, the Netherlands, Norway, Iceland, Mexico, the Middle East, Tanzania, California. His backpack knows airports better than his sofa.">Son passeport ressemble à une collection de tampons : France, La Réunion, Italie, Allemagne, Pays-Bas, Norvège, Islande, Mexique, Moyen-Orient, Tanzanie, Californie. Son sac à dos connaît mieux les aéroports que son canapé.</p>
+        <p data-en="In 2020 he landed in Brooklyn and discovered that water can also be crossed on the surface. He became a licensed captain and sailing instructor in New York Harbor, with the Statue of Liberty as an unofficial buoy. He has been a sailor ever since.">En 2020, il atterrit à Brooklyn et découvre que l’eau, ça se traverse aussi par la surface. Il devient capitaine et moniteur de voile dans la baie de New York, avec la Statue de la Liberté pour bouée officieuse. Depuis, il est marin pour de bon.</p>
+        <p data-en="Today he hunts for the Earth’s heat in Alsace, a few kilometres under our feet (yes, it is warm down there). Between two tacks and two drillings, he dances: with the choreographers of La Zampa, plate tectonics becomes live performance. Geology can finally move.">Aujourd’hui, il part chercher la chaleur de la Terre en Alsace, à quelques kilomètres sous nos pieds (oui, il fait chaud là-dessous). Entre deux bords et deux forages, il danse : avec les chorégraphes de La Zampa, la tectonique des plaques devient spectacle vivant. La géologie sait enfin bouger.</p>
+        <p data-en="His secret: a boat is a floating laboratory, and science is easier to explain with wet feet. <b>User manual:</b> put him on a boat, a stage or a drilling site. He is at ease everywhere, except when the sea is flat and the coffee cold.">Son secret : un bateau est un laboratoire flottant, et la science se vulgarise mieux les pieds mouillés. <b>Mode d’emploi :</b> le placer sur un bateau, sur une scène ou sur un forage. Il se sent bien partout, sauf quand la mer est plate et le café froid.</p>
+      </div>
+      <div>
+        <h3 data-en="The résumé (serious version)">Le parcours (version sérieuse)</h3>
+        <ul class="t">
+          <li data-en="<b>2024 to today</b> · Geothermal consultant, Lithium de France"><b>2024 à aujourd’hui</b> · Consultant géothermie, Lithium de France</li>
+          <li data-en="<b>2022 to 2026</b> · Catamaran first mate (Ile ou Aile, Oléron); BPJEPS cruising sailing (2026); association vessels (WWF, Ile-handi, Témoins Polaires, L’AMER)"><b>2022 à 2026</b> · Second capitaine catamaran (Ile ou Aile, Oléron) ; BPJEPS voile croisière (2026) ; navires associatifs (WWF, Ile-handi, Témoins Polaires, L’AMER)</li>
+          <li data-en="<b>2020 to 2021</b> · Sailing instructor, One°15 Brooklyn (New York)"><b>2020 à 2021</b> · Moniteur de voile, One°15 Brooklyn (New York)</li>
+          <li data-en="<b>2016 to 2020</b> · PhD in geothermal energy, TU Delft; researcher at GFZ"><b>2016 à 2020</b> · Doctorat en géothermie, TU Delft ; chercheur au GFZ</li>
+          <li data-en="<b>2010 to 2015</b> · Geophysicist then geologist, Total E&amp;P Qatar and GDF SUEZ E&amp;P"><b>2010 à 2015</b> · Géophysicien puis géologue, Total E&amp;P Qatar et GDF SUEZ E&amp;P</li>
+          <li data-en="<b>2007 to 2010</b> · Sedimentologist, IFREMER and SHOM"><b>2007 à 2010</b> · Sédimentologue, IFREMER et SHOM</li>
+        </ul>
+        <h3 data-en="Education">Formations</h3>
+        <p data-en="Ph.D. Geosciences and geothermal energy (TU Delft); One Planet, One Ocean (GEOMAR, Kiel); M.Sc. Marine geosciences and oceanography (UniLaSalle).">Ph.D. Géosciences et géothermie (TU Delft) ; One Planet, One Ocean (GEOMAR, Kiel) ; M.Sc. Géosciences marines et océanographie (UniLaSalle).</p>
+        <p data-en="Safety: Medical 2 (STCW 2010), CPR and BOSIET. Languages: French, English.">Sécurité : Médical 2 (STCW 2010), CPR et BOSIET. Langues : français, anglais.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================================
+     PAGE 6 : CARTE (carte du monde interactive, remplie par le script)
+====================================================================== -->
+<section id="carte" class="page carte neutre" data-m="carte" aria-label="Carte">
+  <div class="entete">
+    <h2 data-en="Map">Carte</h2>
+    <!-- Légende : cliquer sur un bouton affiche ou masque la catégorie -->
+    <div class="groupe">
+      <button type="button" data-cat="marin"><span class="pt" style="width:12px;height:12px;border-radius:50%;background:#7fc4f2"></span><span data-en="Sailing">Navigation</span></button>
+      <button type="button" data-cat="geo"><span class="pt" style="width:10px;height:10px;background:#d96a2b;transform:rotate(45deg)"></span><span data-en="Geology">Géologie</span></button>
+      <button type="button" data-cat="art"><span class="pt" style="color:#ffd36b">★</span><span data-en="Performance &amp; art">Spectacle, art</span></button>
+    </div>
+    <!-- Boutons de zoom rapide -->
+    <div class="groupe">
+      <button type="button" data-zoom="monde" data-en="World">Monde</button>
+      <button type="button" data-zoom="europe" data-en="Europe">Europe</button>
+      <button type="button" data-zoom="france" data-en="France">France</button>
+    </div>
+  </div>
+  <div id="map"></div>
+</section>
+
+<!-- ======================================================================
+     PAGE 7 : DEVIS ET CONTACT (bloc + réseaux sociaux à droite)
+====================================================================== -->
+<!-- 📷 IMAGE DE FOND -->
+<section id="contact" class="page geo" data-m="contact" style="--bg:url(images/marin-manhattan.jpg)" aria-label="Devis et contact">
+  <div class="rang">
+    <div class="panneau">
+      <h2 data-en="Quote &amp; contact">Devis et contact</h2>
+      <p data-en="Describe what you need and I will send you a quote.<br>Email: <a href='mailto:b.lepillier@yahoo.fr'>b.lepillier@yahoo.fr</a> · Phone: <a href='tel:+33670065676'>+33 6 70 06 56 76</a> · La Rochelle (France)">Décrivez votre besoin, je vous réponds avec un devis.<br>
+         Email : <a href="mailto:b.lepillier@yahoo.fr">b.lepillier@yahoo.fr</a> · Téléphone : <a href="tel:+33670065676">+33 6 70 06 56 76</a> · La Rochelle</p>
+      <!-- Ce formulaire ouvre la messagerie du visiteur (mailto). -->
+      <form action="mailto:b.lepillier@yahoo.fr" method="post" enctype="text/plain">
+        <label><span data-en="Name">Nom</span><input name="nom" required></label>
+        <label>Email<input type="email" name="email" required></label>
+        <label><span data-en="Activity concerned">Activité concernée</span>
+          <select name="activite">
+            <option data-en="Sailor: boat delivery">Marin : convoyage</option>
+            <option data-en="Sailor: boat handling">Marin : prise en main</option>
+            <option data-en="Sailor: sailing lessons">Marin : cours de voile</option>
+            <option data-en="Sailor: accessible sailing">Marin : voile accessible</option>
+            <option data-en="Sailor: sailing &amp; science">Marin : voile et sciences</option>
+            <option data-en="Geologist: geothermal consulting">Géologue : conseil géothermie</option>
+            <option data-en="Geologist: lecture-performance">Géologue : conférence-spectacle</option>
+            <option data-en="Geologist: artistic collaboration">Géologue : collaboration artistique</option>
+            <option data-en="Geologist: outreach">Géologue : vulgarisation</option>
+          </select>
+        </label>
+        <label><span data-en="Your project (dates, place, number of people)">Votre projet (dates, lieu, nombre de personnes)</span><textarea name="message" rows="4"></textarea></label>
+        <button class="btn" type="submit" data-en="Send my request">Envoyer ma demande</button>
+      </form>
+      <p class="leg" data-en="© Baptiste Lepillier · Sailor and geologist · La Rochelle">© Baptiste Lepillier · Marin et géologue · La Rochelle</p>
+    </div>
+    <!-- Réseaux sociaux : logos dessinés en SVG (pas de fichier à ajouter). Un lien = un <a> -->
+    <aside class="reseaux" aria-label="Réseaux sociaux">
+      <a href="https://www.linkedin.com/in/baptiste-lepillier-aa78681a/" target="_blank" rel="noopener" aria-label="LinkedIn">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.98 3.5a2.5 2.5 0 11-.02 5 2.5 2.5 0 01.02-5zM3 9.75h4V21H3zM9.75 9.75h3.8v1.6h.06c.53-1 1.84-2.05 3.78-2.05 4.04 0 4.78 2.66 4.78 6.1V21h-4v-4.9c0-1.17-.02-2.67-1.63-2.67-1.63 0-1.88 1.27-1.88 2.59V21h-4z"/></svg></a>
+      <a href="https://www.instagram.com/bato_geo/" target="_blank" rel="noopener" aria-label="Instagram">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg></a>
+      <a href="https://www.facebook.com/bat.lep.37/" target="_blank" rel="noopener" aria-label="Facebook">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H8v3h2.5V21z"/></svg></a>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ FENÊTRE D'AGRANDISSEMENT : s'ouvre au clic sur une image de la page Géologue ============ -->
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="Image agrandie">
+  <button type="button" aria-label="Fermer">✕</button><img alt=""><p></p>
+</div>
+
+<!-- ============ BARRE DU BAS ============ -->
+<div class="bas">
+  <button id="prec" aria-label="Page précédente">‹</button>
+  <div class="points" id="points"></div>
+  <button id="suiv" aria-label="Page suivante">›</button>
+</div>
+
+<!-- ======================================================================
+     LES PROGRAMMES (JavaScript)
+====================================================================== -->
+<script>
+/* ---------- A. NAVIGATION ENTRE LES PAGES ---------- */
+const pages = [...document.querySelectorAll('.page')];
+const liensMenu = [...document.querySelectorAll('nav a')];
+const zonePoints = document.getElementById('points');
+let courante = -1;
+
+const points = pages.map((p, i) => {           // un point par page
+  const b = document.createElement('button');
+  b.setAttribute('aria-label', p.getAttribute('aria-label'));
+  b.onclick = () => aller(i);
+  zonePoints.appendChild(b);
+  return b;
+});
+
+function montrer(i) {                           // affiche la page numéro i
+  courante = i;
+  pages.forEach((p, n) => {
+    p.classList.toggle('on', n === i);
+    p.classList.toggle('avant', n < i);
+    p.setAttribute('aria-hidden', n !== i);
+    points[n].classList.toggle('actif', n === i);
+  });
+  liensMenu.forEach(a => a.classList.toggle('actif', a.dataset.m === pages[i].dataset.m));
+  pages[i].scrollTop = 0;
+  if (pages[i].id === 'carte' && carte) setTimeout(() => carte.invalidateSize(), 650); // recale la carte
+}
+function aller(i) {
+  i = Math.max(0, Math.min(pages.length - 1, i));
+  location.hash = pages[i].id;
+}
+function lireAdresse() {
+  const i = pages.findIndex(p => '#' + p.id === location.hash);
+  montrer(i >= 0 ? i : 0);
+}
+window.addEventListener('hashchange', lireAdresse);
+
+document.getElementById('prec').onclick = () => aller(courante - 1);
+document.getElementById('suiv').onclick = () => aller(courante + 1);
+
+/* Agrandissement des images : clic sur une image .zoom = ouvre la fenêtre ; clic ailleurs ou Échap = ferme */
+const lb = document.getElementById('lightbox');
+function fermerLb() { lb.classList.remove('ouvert'); }
+document.querySelectorAll('.zoom').forEach(a => a.addEventListener('click', e => {
+  e.preventDefault();
+  lb.querySelector('img').src = a.href;
+  lb.querySelector('img').alt = a.dataset.legende;
+  lb.querySelector('p').textContent = a.dataset.legende;
+  lb.classList.add('ouvert');
+  lb.querySelector('button').focus();
+}));
+lb.addEventListener('click', e => { if (e.target.tagName !== 'IMG') fermerLb(); });
+
+document.addEventListener('keydown', e => {    // flèches du clavier (sauf formulaire, carte, image agrandie)
+  if (lb.classList.contains('ouvert')) { if (e.key === 'Escape') fermerLb(); return; }
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.closest('#map')) return;
+  if (e.key === 'ArrowRight') aller(courante + 1);
+  if (e.key === 'ArrowLeft') aller(courante - 1);
+});
+
+let departX = null;                             // glissement du doigt (sauf sur la carte)
+document.addEventListener('touchstart', e => {
+  departX = e.target.closest('#map') ? null : e.touches[0].clientX;
+}, {passive: true});
+document.addEventListener('touchend', e => {
+  if (departX === null) return;
+  const dx = e.changedTouches[0].clientX - departX;
+  if (Math.abs(dx) > 70) aller(courante + (dx < 0 ? 1 : -1));
+  departX = null;
+});
+
+/* ---------- B. LA CARTE ---------- */
+/* LIEUX : [nom français, nom anglais, latitude, longitude]
+   Pour ajouter un lieu : ajoutez une ligne dans la bonne liste.
+   (Trouvez les coordonnées en faisant un clic droit sur Google Maps.) */
+const LIEUX = {
+  marin: [
+    ['La Rochelle','La Rochelle',46.16,-1.15], ['Brest','Brest',48.39,-4.49],
+    ['Le Havre','Le Havre',49.49,0.11], ['New York Harbor','New York Harbor',40.69,-74.04],
+    ['Cornouailles','Cornwall',50.27,-5.05], ['Marseille','Marseille',43.30,5.37],
+    ['Gruissan','Gruissan',43.11,3.09], ['Corse ouest','Western Corsica',42.2,8.6],
+    ['Grenadines (Caraïbes)','Grenadines (Caribbean)',12.6,-61.3]
+  ],
+  /* Les lieux de géologie sont RELIÉS DANS CET ORDRE par des arcs : changez l'ordre pour changer le trajet. */
+  geo: [
+    ['Stanford (Californie)','Stanford (California)',37.43,-122.17], ['Mexique','Mexico',19.6,-97.5],
+    ['Islande','Iceland',64.5,-19.0], ['Bergen (Norvège)','Bergen (Norway)',60.39,5.32],
+    ['Delft (Pays-Bas)','Delft (Netherlands)',52.01,4.36], ['Potsdam (Allemagne)','Potsdam (Germany)',52.40,13.06],
+    ['Strasbourg (France)','Strasbourg (France)',48.58,7.75], ['Île d’Elbe (Italie)','Elba Island (Italy)',42.78,10.23],
+    ['Qatar','Qatar',25.3,51.3], ['Tanzanie','Tanzania',-8.9,33.6],
+    ['La Réunion','Réunion Island',-21.1,55.5]
+  ],
+  art: [
+    ['Mirepoix (Aude)','Mirepoix (Aude)',43.09,1.87], ['Aude (France)','Aude (France)',43.21,2.35],
+    ['Bordeaux (France)','Bordeaux (France)',44.84,-0.58], ['Saverdun (Ariège)','Saverdun (Ariège)',43.24,1.58]
+  ]
+};
+const ICONES = {   // apparence de chaque catégorie (classes définies dans le style)
+  marin: '<div class="mk-m"></div>', geo: '<div class="mk-g"></div>', art: '<div class="mk-a">★</div>'
+};
+const VUES = {     // [[sud, ouest], [nord, est]] des boutons de zoom
+  monde: [[-60,-170],[85,196]], europe: [[40,-10],[62,20]], france: [[41.3,-5.2],[51.2,8.5]]
+};
+let carte = null, langue = 'fr';
+const groupes = {}, marqueurs = [];
+
+function creerCarte() {
+  /* Fond de carte = votre image images/map_WorldMap.png.
+     Elle a été CALIBRÉE sur des repères (Cap Horn, Agulhas, Groenland, Tasmanie...) : c'est une carte
+     « plate » (équirectangulaire) qui couvre longitude -171,1 à 198,2 et latitude -64,6 à 88,1.
+     Si vous changez d'image de fond, il faudra recalculer ces bornes [[sud, ouest], [nord, est]]. */
+  const BORNES = [[-64.6, -171.1], [88.1, 198.2]];
+  const TERRES_SOMBRES = true;   // true : terres foncées sur fond blanc (votre image) ; false : l'inverse
+  carte = L.map('map', {crs: L.CRS.Simple, minZoom: -1, maxZoom: 6, zoomSnap: 0.25, zoomDelta: 0.5,
+                        attributionControl: false, maxBounds: [[-80, -190], [100, 215]], maxBoundsViscosity: 0.7});
+  L.imageOverlay('images/map_WorldMap.png', BORNES, {className: 'fondcarte'}).addTo(carte);
+  // Le filtre « aquarelle » rend le blanc transparent (la mer laisse voir le lavis bleu)
+  // et colore les terres en brun-ocre : plus la terre est sombre sur l'image, plus elle est opaque et foncée.
+  document.getElementById('matTerre').setAttribute('values', TERRES_SOMBRES
+    ? '0.164 0.323 0.063 0 0.35  0.105 0.205 0.040 0 0.14  0.045 0.088 0.017 0 0.03  -0.5 -1.0 -0.17 0 1.6'
+    : '0.164 0.323 0.063 0 0.35  0.105 0.205 0.040 0 0.14  0.045 0.088 0.017 0 0.03  0.5 1.0 0.17 0 -0.67');
+  carte.fitBounds(VUES.monde);
+
+  for (const cat in LIEUX) {                    // un groupe de calques par catégorie
+    groupes[cat] = L.layerGroup().addTo(carte);
+    LIEUX[cat].forEach(l => {
+      const m = L.marker([l[2], l[3]], {icon: L.divIcon({className: '', html: ICONES[cat], iconSize: [24, 24]})});
+      m.bindTooltip(l[0]);
+      m._noms = [l[0], l[1]];
+      marqueurs.push(m);
+      m.addTo(groupes[cat]);
+    });
+  }
+  // Arcs ocre pointillés entre les lieux de géologie (courbe de Bézier simple)
+  const g = LIEUX.geo;
+  for (let i = 0; i < g.length - 1; i++) {
+    const a = [g[i][2], g[i][3]], b = [g[i+1][2], g[i+1][3]], pts = [];
+    const mx = (a[0] + b[0]) / 2 - (b[1] - a[1]) * 0.18, my = (a[1] + b[1]) / 2 + (b[0] - a[0]) * 0.18;
+    for (let t = 0; t <= 1.001; t += 0.05)
+      pts.push([(1-t)*(1-t)*a[0] + 2*(1-t)*t*mx + t*t*b[0], (1-t)*(1-t)*a[1] + 2*(1-t)*t*my + t*t*b[1]]);
+    L.polyline(pts, {color: '#e8843c', weight: 2, dashArray: '6 6', opacity: .85}).addTo(groupes.geo);
+  }
+  // Boutons de légende (afficher/masquer) et de zoom
+  document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
+    const c = b.dataset.cat, visible = carte.hasLayer(groupes[c]);
+    visible ? carte.removeLayer(groupes[c]) : carte.addLayer(groupes[c]);
+    b.classList.toggle('off', visible);
+  });
+  document.querySelectorAll('[data-zoom]').forEach(b => b.onclick = () => carte.flyToBounds(VUES[b.dataset.zoom], {duration: 1.2}));
+}
+
+/* ---------- C. TRADUCTION FR / EN ---------- */
+/* Principe : chaque élément avec data-en garde son français dans data-fr,
+   puis on échange les deux selon la langue choisie. */
+function setLangue(l) {
+  langue = l;
+  document.documentElement.lang = l;
+  document.querySelectorAll('[data-en]').forEach(el => {
+    if (el.dataset.fr === undefined) el.dataset.fr = el.innerHTML;   // mémorise le français
+    el.innerHTML = l === 'en' ? el.dataset.en : el.dataset.fr;
+  });
+  document.getElementById('langue').textContent = l === 'en' ? 'FR' : 'EN';   // langue vers laquelle on bascule
+  marqueurs.forEach(m => m.setTooltipContent(m._noms[l === 'en' ? 1 : 0]));    // noms des lieux sur la carte
+  try { localStorage.setItem('langue', l); } catch (e) {}
+}
+document.getElementById('langue').onclick = () => setLangue(langue === 'fr' ? 'en' : 'fr');
+
+/* ---------- D. DÉMARRAGE ---------- */
+creerCarte();
+let choix = null;
+try { choix = localStorage.getItem('langue'); } catch (e) {}
+if (choix === 'en') setLangue('en');           // retrouve la langue choisie lors de la visite précédente
+lireAdresse();
+</script>
+</body>
+</html>
